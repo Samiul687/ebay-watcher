@@ -93,6 +93,45 @@ Listing = namedtuple(
 # Config
 # ---------------------------------------------------------------------------
 
+# --- `with_lens: true` ------------------------------------------------------
+# For camera searches where a bare body isn't wanted. eBay has no "includes a
+# lens" field, so this reads the title: it must show a lens (a focal length or
+# range such as 18-55mm or 40mm, "kit lens", or "with/+/& ... lens") and must
+# not say body only / no lens / without lens, nor read as a lens on its own
+# (see LENS_ONLY). A title that doesn't say either way (e.g. just "Canon EOS
+# 100D Camera") is skipped on purpose.
+_LENS_RANGE = r"(?<!\d)\d{2,3}\s?[-–]\s?\d{2,3}(?:\s?mm\b|\s+(?:IS|STM|USM|II|III|lens|kit)\b)"
+_LENS_PRIME = r"\b(?:22|24|28|35|40|50|85)\s?mm\b"
+_LENS_KIT = r"\bkit\s+lens\b|\blens\s+kit\b"
+_LENS_WORD = (
+    r"(?:\bwith|\bw/|\+|&|\band|\bplus|\binc(?:l\.?|ludes?|luding)?)\s+(?:an?\s+|the\s+)?"
+    r"(?:[\w\-./,]+\s+){0,3}lens(?:es)?\b(?!\s*(?:cap|cover|hood|strap|pouch|bag|filter|cloth|pen)\b)"
+)
+HAS_LENS = re.compile("|".join((_LENS_RANGE, _LENS_PRIME, _LENS_KIT, _LENS_WORD)), re.IGNORECASE)
+BODY_ONLY = re.compile(
+    r"body[\s\-]*only|only\s+(?:the\s+)?body|bare\s+body|no\s+lens|"
+    r"without\s+(?:a\s+|the\s+|any\s+)?lens|w/?o\s+lens|less\s+lens|"
+    r"lens(?:es)?\s+(?:not\s+included|excluded)|excl(?:uding|\.)?\s+lens",
+    re.IGNORECASE,
+)
+
+
+# A lens misfiled in the camera category also names the camera and a focal
+# length, so it must not read as a camera-plus-lens bundle: it starts with the
+# lens ("CANON 15-45MM LENS ...") or says it's for/fits/is compatible with a
+# camera ("lens for EOS M", "fits Canon EOS 6D").
+LENS_ONLY = re.compile(
+    r"^\W*(?:canon\s+)?(?:ef(?:-[sm])?\s+)?\d{2,3}(?:\s?[-–]\s?\d{2,3})?\s?mm\b"
+    r"|\blens(?:es)?\s+(?:only|for)\b|\bfor\s+(?:the\s+)?(?:canon\s+)?eos\b"
+    r"|\bfits?\s+(?:the\s+)?(?:canon\s+)?eos\b|\bcompatible\s+with\b",
+    re.IGNORECASE,
+)
+
+
+def has_lens(title):
+    return bool(HAS_LENS.search(title)) and not BODY_ONLY.search(title) and not LENS_ONLY.search(title)
+
+
 def parse_deal_price(value, search_name):
     """deal_price is a starting benchmark number, "auto", or unset (feature off)."""
     if value is None:
@@ -160,6 +199,7 @@ def load_config():
             "title_regex": None,
             "exclude_conditions": [],
             "include_conditions": [],
+            "with_lens": False,
         }
         merged.update(s)
         merged["deal_price"] = parse_deal_price(merged["deal_price"], merged["name"])
@@ -178,6 +218,8 @@ def title_matches(search, title):
     if any(w.lower() in lowered for w in search.get("exclude_keywords") or []):
         return False
     if any(w.lower() not in lowered for w in search.get("require_keywords") or []):
+        return False
+    if search.get("with_lens") and not has_lens(title):
         return False
     return True
 

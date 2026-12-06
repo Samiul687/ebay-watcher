@@ -32,6 +32,30 @@ defaults:
   currency: GBP
   poll_seconds: 300         # how often to check (5 min)
 
+# Shared settings for the Canon camera searches below. Each of those entries
+# adds `<<: *canon_with_lens`, so only its name, query and model rule differ.
+canon_with_lens: &canon_with_lens
+  category_ids: "31388"      # eBay's Digital Cameras category (keeps books, bags,
+                              # batteries and lenses named after the camera out)
+  item_location_country: GB
+  min_price: 30              # an auction's bid starts near £1, so it only alerts
+                              # once it climbs into a meaningful range
+  max_price: 120
+  # with_lens: only listings whose TITLE shows a lens (e.g. "18-55mm", "40mm",
+  # "kit lens", "with ... lens") and doesn't say body only / no lens / without
+  # lens. A title that says neither, like a bare "Canon EOS 100D Camera", is
+  # skipped on purpose, as the lens may be missing.
+  with_lens: true
+  exclude_conditions:
+    - for parts
+  exclude_keywords:          # safety net for sellers who put it in the title
+    - for parts              # but pick a normal condition
+    - spares
+    - repair
+    - faulty
+    - not working
+    - broken
+
 searches:
   - name: L-mount lenses under 200
     query: L mount
@@ -216,6 +240,43 @@ searches:
     # and must not mention "SA" (the Sigma SA -> L version). Listings that
     # don't name their version are skipped on purpose.
     title_regex: '(?=.*(?<![\w])MC[\s\-]?21(?!\d))(?=.*\bEF\b)(?!.*\bSA\b)'
+
+  # --- Cheap Canon bodies, only when sold WITH a lens, under £120 ---
+  # (Each title_regex matches its own model as a whole token, so 60D never
+  # matches the 60Da, 6D never the 6D Mark II, and EOS M never the M50.)
+
+  - <<: *canon_with_lens
+    name: Canon EOS 100D (with lens)
+    query: Canon EOS 100D
+    title_regex: '(?<![\w])(?:100D|Rebel\s?SL1|Kiss\s?X7)(?![\w])'
+
+  - <<: *canon_with_lens
+    name: Canon EOS 6D (with lens)
+    query: Canon EOS 6D
+    # Original 6D only: the Mark II is a different, pricier camera.
+    title_regex: '(?<![\w])6D(?![\w])(?!\s?(?:Mark\s?(?:II|2)|Mk\s?(?:II|2)|II)(?![\w]))'
+
+  - <<: *canon_with_lens
+    name: Canon EOS 5D Mark III (with lens)
+    query: Canon EOS 5D Mark III
+    # Mark III only (5D3, 5DIII, 5D Mk3...), never the Mark II or IV.
+    title_regex: '(?<![\w])5D\s?(?:Mark\s?|Mk\s?)?(?:III|3)(?![\w])|(?<![\w])5D3(?![\w])'
+
+  - <<: *canon_with_lens
+    name: Canon EOS 60D (with lens)
+    query: Canon EOS 60D
+    title_regex: '(?<![\w])60D(?![\w])'
+
+  - <<: *canon_with_lens
+    name: Canon EOS 650D (with lens)
+    query: Canon EOS 650D
+    title_regex: '(?<![\w])(?:650D|Rebel\s?T4i|Kiss\s?X6i)(?![\w])'
+
+  - <<: *canon_with_lens
+    name: Canon EOS M (with lens)
+    query: Canon EOS M
+    # The original EOS M only: not the M2, M3, M5, M6, M10, M50, M100 etc.
+    title_regex: '(?<![\w])EOS[\s\-]?M(?![\w])'
 
   # Example of a further search - copy/edit/remove as you like:
   # - name: Sony A7 IV
